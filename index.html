@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#2e7d32" />
+<title>Žaliasis darbas — Valandų apskaita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --green:#2e7d32; --green-dark:#1b5e20; --green-light:#a5d6a7;
+    --bg:#f5f7f5; --card:#ffffff; --text:#1a1a1a; --muted:#6b7280;
+    --border:#e5e7eb; --warn:#f59e0b; --danger:#dc2626; --ok:#16a34a;
+    --info:#0ea5e9;
+    --shadow:0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen,Ubuntu,sans-serif;font-size:16px;line-height:1.45}
+  button,input,select,textarea{font-family:inherit;font-size:16px}
+  button{cursor:pointer;border:none;background:none}
+  .app{max-width:1200px;margin:0 auto;min-height:100vh;background:var(--bg);padding-bottom:90px}
+  @media(max-width:767px){ .app{max-width:560px} }
+  .header{position:sticky;top:0;z-index:5;background:var(--green);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:var(--shadow)}
+  .header h1{margin:0;font-size:18px;font-weight:600}
+  .header .subtitle{font-size:12px;opacity:.85}
+  .header .icon-btn{background:rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px}
+  .container{padding:16px}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+  .card h2{margin:0 0 10px;font-size:16px;font-weight:600}
+  label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+  .input,select,textarea{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:#fff;outline:none}
+  .btn{width:100%;padding:14px 16px;border-radius:12px;background:var(--green);color:#fff;font-weight:600}
+  .btn.secondary{background:#fff;color:var(--text);border:1px solid var(--border)}
+  .btn.danger{background:var(--danger)}
+  .btn.ok{background:var(--ok)}
+  .btn.warn{background:var(--warn)}
+  .btn:disabled{background:#9ca3af;cursor:not-allowed}
+  .demo-hint{background:#e8f5e9;border:1px solid var(--green-light);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--green-dark);margin-bottom:14px}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:100;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}
+  .toast.show{opacity:1}
+  .num-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .num-grid button{padding:14px;border-radius:12px;background:#f3f4f6;font-size:18px;font-weight:600}
+  .pin-display{font-size:28px;letter-spacing:8px;text-align:center;padding:14px;background:#f3f4f6;border-radius:12px;margin-bottom:10px;font-weight:700;min-height:60px}
+  .pin-display .dot{display:inline-block;width:14px;height:14px;background:var(--text);border-radius:50%;margin:0 4px;vertical-align:middle}
+  .role-card{padding:12px;border:1px solid var(--border);border-radius:12px;background:#fff;display:flex;align-items:center;gap:12px;margin-bottom:6px;cursor:pointer}
+  .role-card:active{background:#f9fafb}
+  .role-card .ic{font-size:28px}
+  .role-card .ti{font-weight:600}
+  .role-card .ds{font-size:13px;color:var(--muted)}
+  .err-banner{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:10px 12px;border-radius:10px;font-size:13px;margin:10px 0}
+  .ok-banner{background:#dcfce7;border:1px solid #86efac;color:#166534;padding:10px 12px;border-radius:10px;font-size:13px;margin:10px 0}
+  .config-banner{background:#fef3c7;border:2px solid #f59e0b;color:#92400e;padding:14px;border-radius:10px;font-size:14px;margin:14px;font-weight:600}
+  .empty{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty .big{font-size:48px;margin-bottom:8px}
+  .list-item{padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .list-item .info{flex:1}
+  .list-item .nm{font-weight:600}
+  .list-item .det{font-size:13px;color:var(--muted)}
+  .tabs{display:flex;gap:4px;background:#fff;padding:4px;border-radius:12px;margin-bottom:14px;overflow-x:auto}
+  .tab{padding:10px 14px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;cursor:pointer;flex:1;text-align:center}
+  .tab.active{background:var(--green);color:#fff}
+  .loader{display:inline-block;width:20px;height:20px;border:3px solid #f3f4f6;border-top-color:var(--green);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .summary-stat{padding:12px;background:#f9fafb;border-radius:12px;text-align:center}
+  .summary-stat .v{font-size:22px;font-weight:700;color:var(--green-dark)}
+  .summary-stat .l{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="container"><div class="card empty"><div class="big">⏳</div><div>Kraunama...</div></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   ŽALIASIS DARBAS — Supabase versija (MVP)
+   ========================================================================= */
+
+// =============================================================================
+//  ⚠️ KONFIGŪRACIJA — pakeisti į savo Supabase projekto reikšmes
+// =============================================================================
+const SUPABASE_URL = 'https://tdqfckkuhavnyyoiitvt.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_vWBlApLoXkPP8PaQhIcHuw_q7Hd_Jyg';
+// =============================================================================
+
+const isConfigured = SUPABASE_URL && !SUPABASE_URL.includes('YOUR-PROJECT') && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes('YOUR-ANON');
+
+let supabase = null;
+if(isConfigured){
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+/* ---- State ---- */
+const TOKEN_KEY = 'frezija_session_token';
+let currentUser = null;
+let sessionToken = localStorage.getItem(TOKEN_KEY);
+let cache = { users:[], objects:[], workTypes:[], entries:[], dayStatuses:[] };
+let activeTab = 'today';
+
+/* ---- Helpers ---- */
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg, ms){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), ms||2500); }
+function fmtDate(iso){ if(!iso) return ''; return new Date(iso).toLocaleDateString('lt-LT'); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function setLoading(msg){
+  document.getElementById('app').innerHTML = `<div class="container"><div class="card empty"><div class="loader"></div><div style="margin-top:8px">${escapeHtml(msg||'Kraunama...')}</div></div></div>`;
+}
+
+/* ---- Supabase API wrapper ---- */
+async function rpc(fn, params){
+  if(!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase.rpc(fn, params);
+  if(error) throw error;
+  return data;
+}
+
+const api = {
+  async login(vardas, pin){
+    const data = await rpc('auth_login', { p_vardas: vardas, p_pin: pin });
+    if(!data || !data.length) throw new Error('Login failed');
+    const row = data[0];
+    sessionToken = row.token;
+    localStorage.setItem(TOKEN_KEY, sessionToken);
+    return row;
+  },
+  async logout(){
+    if(sessionToken) try{ await rpc('auth_logout',{p_token:sessionToken}); }catch(e){}
+    sessionToken = null;
+    localStorage.removeItem(TOKEN_KEY);
+  },
+  async me(){
+    if(!sessionToken) return null;
+    const data = await rpc('auth_me', { p_token: sessionToken });
+    if(!data || !data.length){ sessionToken=null; localStorage.removeItem(TOKEN_KEY); return null; }
+    return data[0];
+  },
+  // Users
+  async listUsers(){ return await rpc('list_users',{p_token:sessionToken}); },
+  async upsertUser(u){
+    return await rpc('upsert_user', {
+      p_token: sessionToken, p_id: u.id||null, p_vardas: u.vardas, p_pin: u.pin||null,
+      p_role: u.role, p_email: u.email||null, p_tel: u.tel||null,
+      p_supervisor_id: u.supervisor_id||null, p_hourly_rate: u.hourly_rate||0,
+      p_assigned_works: u.assigned_works||[]
+    });
+  },
+  async archiveUser(id, archived){ return await rpc('archive_user',{p_token:sessionToken,p_id:id,p_archived:archived}); },
+  // Objects
+  async listObjects(){ return await rpc('list_objects',{p_token:sessionToken}); },
+  async upsertObject(o){
+    return await rpc('upsert_object', {
+      p_token: sessionToken, p_id: o.id||null,
+      p_pavadinimas: o.pavadinimas, p_adresas: o.adresas, p_klientas: o.klientas||null,
+      p_telefonas: o.telefonas||null, p_email: o.email||null,
+      p_assigned_works: o.assigned_works||[],
+      p_estimate: o.estimate||{}, p_plants: o.plants||[]
+    });
+  },
+  async archiveObject(id, archived){ return await rpc('archive_object',{p_token:sessionToken,p_id:id,p_archived:archived}); },
+  // Work types
+  async listWorkTypes(){ return await rpc('list_work_types',{p_token:sessionToken}); },
+  async upsertWorkType(w){ return await rpc('upsert_work_type',{p_token:sessionToken,p_id:w.id||null,p_pav:w.pav,p_emoji:w.emoji||'🛠️'}); },
+  // Entries
+  async listEntries(filters){
+    return await rpc('list_entries', {
+      p_token: sessionToken,
+      p_user_id: filters?.userId || null,
+      p_from: filters?.from || null,
+      p_to: filters?.to || null,
+      p_status: filters?.status || null
+    });
+  },
+  async upsertEntry(e){
+    return await rpc('upsert_entry', {
+      p_token: sessionToken, p_id: e.id||null,
+      p_user_id: e.user_id, p_object_id: e.object_id, p_date: e.date,
+      p_works: e.works, p_kita_description: e.kita_description||null,
+      p_materials: e.materials||[], p_notes: e.notes||null,
+      p_status: e.status||'draft', p_gps: e.gps||null,
+      p_photo_locations: e.photo_locations||{}
+    });
+  },
+  async deleteEntry(id){ return await rpc('delete_entry',{p_token:sessionToken,p_id:id}); },
+  async reviewEntry(id, approve, comment){ return await rpc('review_entry',{p_token:sessionToken,p_id:id,p_approve:approve,p_comment:comment||null}); },
+  // Day statuses
+  async listDayStatuses(filters){
+    return await rpc('list_day_statuses', {
+      p_token: sessionToken,
+      p_user_id: filters?.userId || null,
+      p_from: filters?.from || null, p_to: filters?.to || null
+    });
+  },
+  async setDayStatus(userId, date, type, note){
+    return await rpc('set_day_status',{p_token:sessionToken,p_user_id:userId,p_date:date,p_type:type,p_note:note||null});
+  },
+  // Storage (photos)
+  async uploadPhoto(entryId, workId, file){
+    const path = `${entryId}/${workId}_${Date.now()}.jpg`;
+    const { error } = await supabase.storage.from('entry-photos').upload(path, file, { contentType:'image/jpeg', upsert:true });
+    if(error) throw error;
+    return path;
+  },
+  async getPhotoUrl(path){
+    if(!path) return null;
+    const { data } = await supabase.storage.from('entry-photos').createSignedUrl(path, 3600);
+    return data?.signedUrl;
+  }
+};
+
+/* ---- Cache loaders ---- */
+async function refreshCache(){
+  try{
+    const [users, objects, workTypes, entries, dayStatuses] = await Promise.all([
+      api.listUsers(), api.listObjects(), api.listWorkTypes(),
+      api.listEntries({}), api.listDayStatuses({})
+    ]);
+    cache = { users, objects, workTypes, entries, dayStatuses };
+  }catch(e){
+    console.error('Refresh error', e);
+    toast('Klaida: ' + e.message);
+  }
+}
+
+/* =========================================================================
+   ROUTING
+   ========================================================================= */
+async function init(){
+  if(!isConfigured){
+    document.getElementById('app').innerHTML = `
+      <div class="container">
+        <div class="config-banner">
+          ⚠️ <b>Sistema dar nesukonfigūruota.</b><br><br>
+          Pakeiskite <code>SUPABASE_URL</code> ir <code>SUPABASE_ANON_KEY</code> failo viršuje į savo Supabase projekto reikšmes.<br><br>
+          Žr. <b>SETUP_GIDAS.md</b> instrukcijas.
+        </div>
+      </div>`;
+    return;
+  }
+  setLoading('Tikrinama sesija...');
+  try{
+    if(sessionToken){
+      currentUser = await api.me();
+    }
+    if(currentUser){
+      setLoading('Kraunami duomenys...');
+      await refreshCache();
+      render();
+    } else {
+      renderLogin();
+    }
+  }catch(e){
+    console.error(e);
+    toast('Klaida: ' + e.message, 4000);
+    renderLogin();
+  }
+}
+
+function render(){
+  if(!currentUser){ renderLogin(); return; }
+  const role = currentUser.role;
+  if(role === 'darbuotojas') renderWorker();
+  else if(role === 'vadovas' || role === 'buhalterija') renderManager();
+}
+
+/* =========================================================================
+   LOGIN
+   ========================================================================= */
+let loginState = { selectedUserId:null, typedName:'', pinDigits:'', step:'name', users:[] };
+
+async function renderLogin(){
+  // Bandom gauti vartotojų sąrašą be auth (per public list, jei galima)
+  // Iš tikrųjų reikia pirma žinoti vardą, paskui PIN. Naudosime laisvą įvedimą.
+  document.getElementById('app').innerHTML = `
+    <div class="header"><div><h1>Žaliasis darbas</h1><div class="subtitle">Valandų apskaita</div></div><div style="font-size:24px">🌳</div></div>
+    <div class="container">
+      <div class="demo-hint">
+        Įveskite savo vardą ir pavardę bei PIN kodą.<br>
+        <span style="font-size:12px">Bendro pobūdžio sistema (Supabase backend) • duomenys sinchronizuojami realiu laiku</span>
+      </div>
+      <div class="card">
+        <h2>Prisijungimas</h2>
+        <label>Vardas ir pavardė</label>
+        <input class="input" id="loginName" placeholder="Pvz. Vytautas Eidėjus" value="${escapeHtml(loginState.typedName)}" autocomplete="off"/>
+        <label style="margin-top:10px">PIN kodas</label>
+        <div class="pin-display" id="pinDisplay"></div>
+        <div class="num-grid">
+          ${[1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="pinPress('${n}')">${n}</button>`).join('')}
+          <button onclick="pinClear()" style="background:#fee2e2;color:#991b1b">⌫</button>
+          <button onclick="pinPress('0')">0</button>
+          <button class="login-go" onclick="doLogin()" style="background:var(--green);color:#fff">✓</button>
+        </div>
+        <div id="loginErr"></div>
+      </div>
+    </div>`;
+  refreshPin();
+  document.getElementById('loginName').addEventListener('input', e => { loginState.typedName = e.target.value; });
+}
+
+function pinPress(n){
+  if(loginState.pinDigits.length>=4) return;
+  loginState.pinDigits += n;
+  refreshPin();
+  if(loginState.pinDigits.length===4) setTimeout(doLogin, 200);
+}
+function pinClear(){ loginState.pinDigits = loginState.pinDigits.slice(0,-1); refreshPin(); }
+function refreshPin(){
+  const d = document.getElementById('pinDisplay'); if(!d) return;
+  let h = '';
+  for(let i=0;i<4;i++) h += i<loginState.pinDigits.length ? '<span class="dot"></span>' : '<span style="color:#cbd5e1">•</span>';
+  d.innerHTML = h;
+}
+async function doLogin(){
+  const name = document.getElementById('loginName').value.trim();
+  if(!name){ toast('Įveskite vardą'); return; }
+  if(loginState.pinDigits.length!==4){ toast('Įveskite 4 skaitm. PIN'); return; }
+  setLoading('Prisijungiama...');
+  try{
+    const result = await api.login(name, loginState.pinDigits);
+    currentUser = await api.me();
+    loginState.pinDigits = ''; loginState.typedName = '';
+    toast('Sveiki, ' + currentUser.vardas + '!');
+    setLoading('Kraunama...');
+    await refreshCache();
+    render();
+  }catch(e){
+    console.error(e);
+    loginState.pinDigits = '';
+    renderLogin();
+    setTimeout(() => toast(e.message || 'Prisijungimo klaida'), 100);
+  }
+}
+async function logout(){
+  setLoading('Atsijungiama...');
+  await api.logout();
+  currentUser = null;
+  cache = { users:[], objects:[], workTypes:[], entries:[], dayStatuses:[] };
+  renderLogin();
+}
+
+/* =========================================================================
+   DARBUOTOJO VAIZDAS (supaprastintas MVP)
+   ========================================================================= */
+function renderWorker(){
+  const u = currentUser;
+  const today = todayISO();
+  const myEntries = cache.entries.filter(e => e.user_id === u.id && e.date === today);
+  document.getElementById('app').innerHTML = `
+    <div class="header">
+      <div><h1>Sveiki, ${escapeHtml(u.vardas.split(' ')[0])}!</h1><div class="subtitle">Šiandien</div></div>
+      <button class="icon-btn" onclick="logout()">Atsijungti</button>
+    </div>
+    <div class="container">
+      <div class="card">
+        <h2>📋 Mano šios dienos įrašai (${myEntries.length})</h2>
+        ${myEntries.length===0 ? '<div class="empty"><div class="big">📋</div><div>Įrašų dar nėra</div></div>' :
+          myEntries.map(e => entryListItem(e)).join('')}
+        <button class="btn" style="margin-top:10px" onclick="alert('Įrašo pildymo forma — diegiama. Šis MVP demonstruoja autentifikaciją ir duomenų sinchronizaciją.')">＋ Pridėti įrašą</button>
+      </div>
+      <div class="ok-banner">
+        ✅ <b>Sinchronizacija veikia.</b> Šie duomenys atvyksta tiesiai iš Supabase. Jei vadovas pakeis duomenis savo įrenginyje, pamatysite atnaujinimus paspaudę „Atnaujinti".
+      </div>
+      <button class="btn secondary" onclick="refreshAndRender()">🔄 Atnaujinti</button>
+    </div>`;
+}
+
+function entryListItem(e){
+  const o = cache.objects.find(x=>x.id===e.object_id);
+  const totalH = Object.values(e.works||{}).reduce((s,h)=>s+(parseFloat(h)||0),0);
+  return `<div class="list-item"><div class="info"><div class="nm">${o?escapeHtml(o.pavadinimas):'?'}</div><div class="det">${escapeHtml(e.status)} · ${totalH.toFixed(2)} val.</div></div></div>`;
+}
+
+async function refreshAndRender(){
+  setLoading('Atnaujinama...');
+  await refreshCache();
+  render();
+}
+
+/* =========================================================================
+   VADOVO / BUHALTERIJOS VAIZDAS (MVP)
+   ========================================================================= */
+function renderManager(){
+  const u = currentUser;
+  const isBuh = u.role === 'buhalterija';
+  const tab = activeTab;
+  document.getElementById('app').innerHTML = `
+    <div class="header">
+      <div><h1>${isBuh?'📊 Buhalterija':'👔 Vadovo panelė'}</h1><div class="subtitle">${escapeHtml(u.vardas)}</div></div>
+      <button class="icon-btn" onclick="logout()">Atsijungti</button>
+    </div>
+    <div class="container">
+      <div class="tabs">
+        <button class="tab ${tab==='today'?'active':''}" onclick="setTab('today')">📅 Šiandien</button>
+        <button class="tab ${tab==='workers'?'active':''}" onclick="setTab('workers')">👥 Darbuotojai</button>
+        <button class="tab ${tab==='objects'?'active':''}" onclick="setTab('objects')">📍 Objektai</button>
+        <button class="tab ${tab==='worktypes'?'active':''}" onclick="setTab('worktypes')">🛠️ Darbai</button>
+        ${isBuh?`<button class="tab ${tab==='accounting'?'active':''}" onclick="setTab('accounting')">💰 Buhalterija</button>`:''}
+      </div>
+      <div id="tabBody"></div>
+    </div>`;
+  renderTab(tab);
+}
+
+function setTab(t){ activeTab = t; renderManager(); }
+
+function renderTab(tab){
+  const body = document.getElementById('tabBody');
+  if(tab==='today'){
+    const today = todayISO();
+    const todayEntries = cache.entries.filter(e=>e.date===today);
+    body.innerHTML = `
+      <div class="card">
+        <h2>Šiandienos statistika (${fmtDate(today)})</h2>
+        <div class="grid-2">
+          <div class="summary-stat"><div class="v">${cache.users.filter(u=>u.role==='darbuotojas').length}</div><div class="l">Darbuotojai</div></div>
+          <div class="summary-stat"><div class="v">${todayEntries.length}</div><div class="l">Šiandienos įrašai</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Įrašai šiandien</h2>
+        ${todayEntries.length===0?'<div class="empty"><div class="big">📭</div><div>Šiandien įrašų dar nėra</div></div>':todayEntries.map(e=>entryListItem(e)).join('')}
+      </div>
+      <button class="btn secondary" onclick="refreshAndRender()">🔄 Atnaujinti</button>`;
+  } else if(tab==='workers'){
+    const workers = cache.users.filter(u=>u.role==='darbuotojas');
+    body.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h2 style="margin:0">Darbuotojai (${workers.length})</h2>
+          <button class="btn" style="width:auto" onclick="showWorkerForm()">＋ Naujas</button>
+        </div>
+        ${workers.length===0?'<div class="empty"><div class="big">👤</div><div>Dar nėra darbuotojų</div></div>':
+          workers.map(w => `<div class="list-item"><div class="info"><div class="nm">${escapeHtml(w.vardas)}</div><div class="det">${escapeHtml(w.email||'')} · ${(w.hourly_rate||0).toFixed(2)} €/val.</div></div></div>`).join('')}
+      </div>`;
+  } else if(tab==='objects'){
+    body.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h2 style="margin:0">Objektai (${cache.objects.length})</h2>
+          <button class="btn" style="width:auto" onclick="showObjectForm()">＋ Naujas</button>
+        </div>
+        ${cache.objects.length===0?'<div class="empty"><div class="big">📍</div><div>Dar nėra objektų</div></div>':
+          cache.objects.map(o => `<div class="list-item"><div class="info"><div class="nm">${escapeHtml(o.pavadinimas)}</div><div class="det">${escapeHtml(o.adresas)}</div></div></div>`).join('')}
+      </div>`;
+  } else if(tab==='worktypes'){
+    body.innerHTML = `
+      <div class="card">
+        <h2>Darbų tipai (${cache.workTypes.length})</h2>
+        ${cache.workTypes.map(w => `<div class="list-item"><div class="info"><div class="nm">${w.emoji} ${escapeHtml(w.pav)}</div><div class="det">ID: ${w.id}${w.archived?' · archyvuotas':''}</div></div></div>`).join('')}
+      </div>`;
+  } else if(tab==='accounting'){
+    const approved = cache.entries.filter(e => e.status==='patvirtinta');
+    const totalH = approved.reduce((s,e)=>s+Object.values(e.works||{}).reduce((x,h)=>x+(parseFloat(h)||0),0),0);
+    body.innerHTML = `
+      <div class="card">
+        <h2>💰 Buhalterijos suvestinė</h2>
+        <div class="grid-2">
+          <div class="summary-stat"><div class="v">${approved.length}</div><div class="l">Patvirtinti įrašai</div></div>
+          <div class="summary-stat"><div class="v">${totalH.toFixed(2)}</div><div class="l">Iš viso valandų</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Eksportas</h2>
+        <button class="btn" onclick="alert('CSV eksportas — diegiama')">📥 Eksportuoti į Excel</button>
+      </div>`;
+  }
+}
+
+/* =========================================================================
+   DARBUOTOJO / OBJEKTO FORMA (paprastesnės demo formos)
+   ========================================================================= */
+async function showWorkerForm(){
+  const name = prompt('Darbuotojo vardas ir pavardė:');
+  if(!name) return;
+  const pin = prompt('PIN (4 skaitmenys):');
+  if(!pin || !/^\d{4}$/.test(pin)) { toast('PIN turi būti 4 skaitm.'); return; }
+  try{
+    setLoading('Saugoma...');
+    await api.upsertUser({ vardas:name, pin, role:'darbuotojas', supervisor_id:currentUser.id, hourly_rate:9, assigned_works:[] });
+    await refreshCache();
+    toast('Darbuotojas pridėtas');
+    render();
+  }catch(e){ toast('Klaida: '+e.message); render(); }
+}
+
+async function showObjectForm(){
+  const name = prompt('Objekto pavadinimas:');
+  if(!name) return;
+  const addr = prompt('Adresas:');
+  if(!addr) return;
+  const client = prompt('Klientas (nepriv.):') || '';
+  try{
+    setLoading('Saugoma...');
+    await api.upsertObject({ pavadinimas:name, adresas:addr, klientas:client, assigned_works:[] });
+    await refreshCache();
+    toast('Objektas pridėtas');
+    render();
+  }catch(e){ toast('Klaida: '+e.message); render(); }
+}
+
+/* =========================================================================
+   START
+   ========================================================================= */
+init();
+</script>
+</body>
+</html>
