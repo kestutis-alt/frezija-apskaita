@@ -86,9 +86,9 @@ const SUPABASE_ANON_KEY = 'sb_publishable_vWBlApLoXkPP8PaQhIcHuw_q7Hd_Jyg';
 
 const isConfigured = SUPABASE_URL && !SUPABASE_URL.includes('YOUR-PROJECT') && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes('YOUR-ANON');
 
-let supabase = null;
+let db = null;
 if(isConfigured){
-  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 }
 
 /* ---- State ---- */
@@ -109,8 +109,8 @@ function setLoading(msg){
 
 /* ---- Supabase API wrapper ---- */
 async function rpc(fn, params){
-  if(!supabase) throw new Error('Supabase not configured');
-  const { data, error } = await supabase.rpc(fn, params);
+  if(!db) throw new Error('Supabase not configured');
+  const { data, error } = await db.rpc(fn, params);
   if(error) throw error;
   return data;
 }
@@ -197,13 +197,13 @@ const api = {
   // Storage (photos)
   async uploadPhoto(entryId, workId, file){
     const path = `${entryId}/${workId}_${Date.now()}.jpg`;
-    const { error } = await supabase.storage.from('entry-photos').upload(path, file, { contentType:'image/jpeg', upsert:true });
+    const { error } = await db.storage.from('entry-photos').upload(path, file, { contentType:'image/jpeg', upsert:true });
     if(error) throw error;
     return path;
   },
   async getPhotoUrl(path){
     if(!path) return null;
-    const { data } = await supabase.storage.from('entry-photos').createSignedUrl(path, 3600);
+    const { data } = await db.storage.from('entry-photos').createSignedUrl(path, 3600);
     return data?.signedUrl;
   }
 };
@@ -501,7 +501,7 @@ async function showObjectForm(){
 /* =========================================================================
    START
    ========================================================================= */
-init();
+window.addEventListener('load', init);
 </script>
 </body>
 </html>
